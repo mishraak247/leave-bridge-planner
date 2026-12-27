@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leave Bridge Planner — exact best long weekends for your leave</title>
+<meta name="description" content="Free, offline, provably optimal bridge-leave planner for any holiday list. EN/HI/MR, calendar export, no upload.">
+<style>
+:root{color-scheme:light dark;--bg:#f7f7f2;--fg:#0a0f1e;--acc:#0f766e;--card:#fff;--mut:#555}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0f1e;--fg:#f7f7f2;--card:#131a30;--mut:#aab}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+h1{margin:.2em 0}.tag{color:var(--mut);font-size:1.1em}
+.card{background:var(--card);border:1px solid #8884;border-radius:14px;padding:16px;margin:16px 0}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input,textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #8888;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+button{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:12px 20px;font:inherit;font-weight:700;cursor:pointer;margin:8px 8px 0 0}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.stamp{display:inline-block;border:3px solid var(--acc);color:var(--acc);font-weight:800;padding:4px 12px;border-radius:8px;transform:rotate(-2deg)}
+li{margin:8px 0}.mut{color:var(--mut);font-size:.92em}
+@media(prefers-reduced-motion:reduce){.stamp{transform:none}}
+</style>
+</head>
+<body>
+<main>
+<p><label for="lang">Language / भाषा / भाषा</label>
+<select id="lang"><option value="en">English</option><option value="hi">हिन्दी</option><option value="mr">मराठी</option></select></p>
+<h1 id="title">Leave Bridge Planner</h1>
+<p class="tag" id="tagline"></p>
+<div class="card">
+<div class="row">
+<div><label id="l-leave" for="leave"></label><input id="leave" type="number" min="0" max="60" value="5"></div>
+<div><label id="l-restricted" for="restrictedBudget"></label><input id="restrictedBudget" type="number" min="0" max="20" value="2"></div>
+<div><label id="l-min" for="minBreak"></label><input id="minBreak" type="number" min="2" max="14" value="3"></div>
+</div>
+<label id="l-holidays" for="holidays"></label>
+<textarea id="holidays" rows="8"></textarea>
+<label id="l-reslist" for="restricted"></label>
+<textarea id="restricted" rows="3"></textarea>
+<p class="mut" id="preset"></p>
+<button id="plan"></button>
+<button id="ics" hidden></button>
+</div>
+<div class="card" aria-live="polite"><div id="out"></div></div>
+<p class="mut">Runs entirely in your browser. Nothing is uploaded. MIT licensed.
+<a href="https://github.com/mishraak247/leave-bridge-planner">Source on GitHub</a></p>
+</main>
+<script type="module">
+import { planLeave, parseHolidayLines, toICS, INDIA_CENTRAL_2027, INDIA_RESTRICTED_2027_EXAMPLES } from "./src/core.mjs";
+import { STRINGS, t } from "./src/i18n.mjs";
+const $ = (id) => document.getElementById(id);
+$("holidays").value = INDIA_CENTRAL_2027.map(h => `${h.date} ${h.name}`).join("\n");
+$("restricted").value = INDIA_RESTRICTED_2027_EXAMPLES.map(h => `${h.date} ${h.name}`).join("\n");
+let lastPlan = null;
+function labels() {
+  const L = $("lang").value;
+  document.documentElement.lang = L;
+  $("title").textContent = t(L, "title"); $("tagline").textContent = t(L, "tagline");
+  $("l-leave").textContent = t(L, "leave"); $("l-restricted").textContent = t(L, "restricted");
+  $("l-min").textContent = t(L, "minBreak"); $("l-holidays").textContent = t(L, "holidays");
+  $("l-reslist").textContent = t(L, "restrictedList"); $("preset").textContent = t(L, "preset");
+  $("plan").textContent = t(L, "plan"); $("ics").textContent = t(L, "downloadIcs");
+}
+function run() {
+  const L = $("lang").value;
+  try {
+    lastPlan = planLeave({ start: "2027-01-01", end: "2027-12-31",
+      holidays: parseHolidayLines($("holidays").value),
+      restricted: parseHolidayLines($("restricted").value),
+      leaveBudget: Number($("leave").value),
+      restrictedBudget: Number($("restrictedBudget").value),
+      minBreak: Number($("minBreak").value) });
+    const p = lastPlan;
+    $("out").innerHTML =
+      `<p><span class="stamp">${t(L,"optimal")}</span></p>` +
+      `<p><strong>${p.breaks.length} ${t(L,"breaks")} · ${p.totalBreakDays} ${t(L,"daysOff")} · ` +
+      `${p.leaveUsed} ${t(L,"leaveUsed")}</strong></p><ul>` +
+      p.breaks.map(b => `<li><strong>${b.start} → ${b.end}</strong> (${b.length} ${t(L,"daysOff")})` +
+        (b.holidays.length ? ` — ${b.holidays.join(", ")}` : "") +
+        (b.leaveDates.length ? `<br>${t(L,"takeLeave")}: ${b.leaveDates.join(", ")}` : `<br>${t(L,"noLeave")}`) +
+        (b.restrictedDates.length ? `<br>${t(L,"takeRestricted")}: ${b.restrictedDates.join(", ")}` : "") +
+        `</li>`).join("") + "</ul>";
+    $("ics").hidden = false;
+  } catch (e) { $("out").textContent = "⚠ " + e.message; $("ics").hidden = true; }
+}
+$("lang").addEventListener("change", () => { labels(); run(); });
+$("plan").addEventListener("click", run);
+$("ics").addEventListener("click", () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([toICS(lastPlan)], { type: "text/calendar" }));
+  a.download = "leave-plan-2027.ics"; a.click(); URL.revokeObjectURL(a.href);
+});
+labels(); run();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "leave-bridge-planner",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Leave Bridge Planner — exact, provably optimal long-weekend and bridge-leave planning for any holiday list: free, offline, EN/HI/MR, calendar export.",
+  "exports": "./src/core.mjs",
+  "bin": { "leave-bridge-planner": "./src/cli.mjs" },
+  "engines": { "node": ">=18" },
+  "scripts": { "test": "node --test" },
+  "keywords": ["leave-planner","long-weekend","bridge-days","holidays","vacation","optimizer","india","hindi","marathi","local-first"]
+}
